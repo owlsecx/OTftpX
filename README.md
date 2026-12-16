@@ -44,11 +44,18 @@ OTftpX is an offline, read-only TFTP and PXE network-boot server configuration a
 
 ## 🚀 Usage
 
-
 ```bash
-./OTftpX --scan -f sarif -o tftp.sarif
-./OTftpX -i /etc/default/tftpd-hpa -i /srv/tftp
-./OTftpX -r /mnt/image --fail-on high --json
+./OTftpX --tftpd-hpa /etc/default/tftpd-hpa
+./OTftpX --xinetd /etc/xinetd.d/tftp --inetd /etc/inetd.conf
+./OTftpX --dnsmasq /etc/dnsmasq.d
+./OTftpX --tftp-root /srv/tftp
+./OTftpX -i boot.ipxe -i pxelinux.cfg/default -i ks.cfg
+./OTftpX --root /mnt/pxe-image
+./OTftpX --scan
+./OTftpX --root /mnt/img --sarif -o otftpx.sarif --min-severity medium --fail-on high
+./OTftpX --list-rules --format md
+./OTftpX --explain OTX-070
+./OTftpX --template pxelinux > pxelinux.cfg/default
 ./OTftpX --demo
 ./OTftpX --help
 ```
