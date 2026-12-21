@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "otftpx"
+version = "1.0"
+description = "Offline, read-only TFTP and PXE network-boot server configuration auditor for tftpd-hpa, atftpd, inetd/xinetd and dnsmasq — reviews iPXE, PXELINUX/GRUB menus and kickstart/preseed/autoinstall files, walks TFTP roots, with masked secrets and TXT/MD/JSON/CSV/SARIF export"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "GPL-3.0" }
+authors = [{ name = "khaled.s.haddad" }]
+keywords = ['tftp', 'pxe', 'network-boot', 'ipxe', 'pxelinux', 'audit', 'owlsec']
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://owlsec.org"
+
+[project.scripts]
+OTftpX = "otftpx.entry_point:main"
+
+[tool.setuptools]
+packages = ["otftpx"]

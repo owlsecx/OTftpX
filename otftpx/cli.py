@@ -1,0 +1,209 @@
+
+
+from __future__ import annotations
+from . import ui
+from .deps import List, Optional, Path, Tuple, argparse, csv, io, json, sys
+from .audit import audit_targets, filter_min, worst_severity
+from .config import CONFIG
+from .constants import __version__, __website__
+from .demo import run_demo
+from .discovery import _file_text, discover, sniff_kind
+from .export import EXPORTERS, _md_esc
+from .finding_model import SEVERITIES, sev_at_least
+from .interactive import _empty_targets
+from .paths import Ctx
+from .render import render_result
+from .rules import RULES
+from .templates import HARDENED_TEMPLATES, explain_rule, template_text
+
+# ═══════════════════════════════════════════════════════════════
+# CLI MODE
+# ═══════════════════════════════════════════════════════════════
+
+_EPILOG = """examples:
+  OTftpX --tftpd-hpa /etc/default/tftpd-hpa             audit tftpd-hpa (+ walks its TFTP root)
+  OTftpX --xinetd /etc/xinetd.d/tftp --inetd /etc/inetd.conf
+  OTftpX --dnsmasq /etc/dnsmasq.d                       dnsmasq TFTP / PXE options only
+  OTftpX --tftp-root /srv/tftp                          permission / secret walk of a TFTP root
+  OTftpX -i boot.ipxe -i pxelinux.cfg/default -i ks.cfg  auto-detect file types
+  OTftpX --root /mnt/pxe-image                          discover & audit an offline tree
+  OTftpX --scan                                         discover configs on this host
+  OTftpX --root /mnt/img --sarif -o otftpx.sarif --min-severity medium --fail-on high
+  OTftpX --list-rules --format md
+  OTftpX --explain OTX-070
+  OTftpX --template pxelinux > pxelinux.cfg/default
+  OTftpX --demo                                         self-test (exit 3 if a detection is missed)
+
+exit codes: 0 ok · 1 error · 2 --fail-on threshold reached · 3 demo self-test failed
+"""
+
+def _emit(text: str, out: Optional[str]) -> int:
+    if out:
+        try:
+            p = Path(out).expanduser()
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            print(f"[+] written {p} ({p.stat().st_size} bytes)", file=sys.stderr)
+        except OSError as e:
+            print(f"[ERROR] cannot write {out}: {e}", file=sys.stderr)
+            return 1
+    else:
+        print(text)
+    return 0
+
+def _list_rules_text(fmt: str) -> str:
+    rules = [RULES[k] for k in sorted(RULES)]
+    if fmt in ("json", "sarif"):
+        return json.dumps(rules, indent=2)
+    if fmt == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "severity", "category", "product", "title", "cwe", "mitre", "remediation"])
+        for r in rules:
+            w.writerow([r["id"], r["severity"], r["category"], r["product"], r["title"], r["cwe"], r["mitre"],
+                        r["remediation"]])
+        return buf.getvalue()
+    if fmt == "md":
+        L = ["| ID | Severity | Product | Category | Title | CWE | ATT&CK |", "|---|---|---|---|---|---|---|"]
+        for r in rules:
+            L.append("| " + " | ".join([r["id"], r["severity"], r["product"], r["category"], _md_esc(r["title"]),
+                                        r["cwe"], r["mitre"]]) + " |")
+        return "\n".join(L)
+    L = []
+    for r in rules:
+        L.append(r["id"].ljust(9) + r["severity"].upper().ljust(10) + r["product"].ljust(12) +
+                 r["category"].ljust(11) + r["title"] +
+                 ("  [" + " ".join(x for x in (r["cwe"], r["mitre"]) if x) + "]" if r["cwe"] or r["mitre"] else ""))
+    return "\n".join(L)
+
+def _resolve_input(ctx: Ctx, c: str) -> Optional[Path]:
+    p = ctx.real(c) if (ctx.root and c.startswith("/") and not Path(c).expanduser().exists()) else Path(c).expanduser()
+    return p if (p.is_file() or p.is_dir()) else None
+
+_CLI_KINDS: List[Tuple[str, str, str]] = [
+    ("tftpd-hpa", "tftpd_hpa", "tftpd-hpa defaults file (/etc/default/tftpd-hpa)"),
+    ("atftpd", "atftpd", "atftpd defaults file (/etc/default/atftpd)"),
+    ("xinetd", "xinetd", "xinetd tftp service file or xinetd.d directory"),
+    ("inetd", "inetd", "inetd.conf containing a tftp line"),
+    ("dnsmasq", "dnsmasq", "dnsmasq.conf or dnsmasq.d directory (TFTP/PXE options only)"),
+    ("tftp-root", "tftproot", "TFTP root directory to walk"),
+    ("http-root", "httproot", "HTTP boot / answer-file root to walk"),
+    ("ipxe", "ipxe", "iPXE script (or directory of scripts)"),
+    ("pxelinux", "pxelinux", "PXELINUX config (pxelinux.cfg/* or directory)"),
+    ("grub", "grub", "GRUB netboot grub.cfg"),
+    ("kickstart", "kickstart", "kickstart answer file"),
+    ("preseed", "preseed", "Debian preseed file"),
+    ("autoinstall", "autoinstall", "Subiquity autoinstall / cloud-init user-data"),
+]
+
+def cli_main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="OTftpX", epilog=_EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="OTftpX — offline, read-only TFTP / PXE network-boot server configuration auditor")
+    for flag, dest, helptext in _CLI_KINDS:
+        parser.add_argument("--" + flag, dest="k_" + dest.replace("-", "_"), metavar="PATH", action="append",
+                            help=helptext + " (repeatable)")
+    parser.add_argument("-i", "--input", metavar="PATH", action="append",
+                        help="any supported file — type is auto-detected (repeatable)")
+    parser.add_argument("-r", "--root", metavar="DIR",
+                        help="offline filesystem root; discover configs & resolve paths inside it")
+    parser.add_argument("--scan", action="store_true", help="discover configs on this host (or under --root)")
+    parser.add_argument("--no-walk", action="store_true", help="do not walk TFTP roots referenced by daemons")
+    parser.add_argument("--min-severity", choices=SEVERITIES, help="hide findings below this level")
+    parser.add_argument("--fail-on", choices=["none"] + SEVERITIES[:5],
+                        help="exit 2 if any finding is at/above this severity")
+    parser.add_argument("-f", "--format", choices=list(EXPORTERS), help="report format")
+    for short in ("json", "sarif", "md", "csv"):
+        parser.add_argument("--" + short, action="store_true", help="shortcut for --format " + short)
+    parser.add_argument("-o", "--output", help="write report to file")
+    parser.add_argument("--no-perms", action="store_true", help="skip permission checks")
+    parser.add_argument("--show-secrets", action="store_true", help="do not mask secrets in output")
+    parser.add_argument("--list-rules", action="store_true", help="print the rule catalogue")
+    parser.add_argument("--explain", metavar="RULE", help="explain one rule (e.g. OTX-070)")
+    parser.add_argument("--template", nargs="?", const="all", choices=["all"] + list(HARDENED_TEMPLATES),
+                        help="print a hardened configuration template")
+    parser.add_argument("--demo", action="store_true", help="run the built-in self-test")
+    parser.add_argument("-q", "--quiet", action="store_true", help="compact output (no refs / fixes)")
+    parser.add_argument("--no-color", action="store_true", help="disable ANSI colours")
+    parser.add_argument("--version", action="version",
+                        version=f"OTftpX {__version__} — Professional Edition ({__website__})")
+    args = parser.parse_args(argv)
+
+    if args.no_color:
+        ui._NO_COLOR = True
+    if args.no_perms:
+        CONFIG["check_perms"] = False
+    if args.no_walk:
+        CONFIG["walk_roots"] = False
+    if args.show_secrets:
+        CONFIG["show_secrets"] = True
+    fmt = ("json" if args.json else "sarif" if args.sarif else "md" if args.md else
+           "csv" if args.csv else (args.format or "txt"))
+
+    if args.list_rules:
+        return _emit(_list_rules_text(fmt), args.output)
+    if args.explain:
+        txt = explain_rule(args.explain)
+        if not txt:
+            print(f"[ERROR] unknown rule: {args.explain}", file=sys.stderr)
+            return 1
+        return _emit(txt, args.output)
+    if args.template:
+        return _emit(template_text(args.template), args.output)
+    if args.demo:
+        return run_demo(verbose=not args.quiet)
+
+    if args.root and not Path(args.root).expanduser().is_dir():
+        print(f"[ERROR] --root is not a directory: {args.root}", file=sys.stderr)
+        return 1
+    ctx = Ctx(args.root)
+    targets = _empty_targets()
+    for _flag, dest, _h in _CLI_KINDS:
+        for c in getattr(args, "k_" + dest.replace("-", "_")) or []:
+            p = _resolve_input(ctx, c)
+            if p is None:
+                print(f"[ERROR] not found: {c}", file=sys.stderr)
+                return 1
+            targets[dest.replace("_", "-")].append(p)
+    for c in args.input or []:
+        p = _resolve_input(ctx, c)
+        if p is None:
+            print(f"[ERROR] not found: {c}", file=sys.stderr)
+            return 1
+        kind = "tftproot" if p.is_dir() else sniff_kind(p, _file_text(p))
+        if not kind:
+            print(f"[ERROR] cannot detect file type of {c}; use an explicit --<type> option", file=sys.stderr)
+            return 1
+        targets[kind].append(p)
+    if args.root or args.scan:
+        base = ctx.root if ctx.root else Path("/")
+        found = discover(base)
+        known = {str(p.resolve()) for g in targets.values() for p in g}
+        for k, v in found.items():
+            for p in v:
+                if str(p.resolve()) not in known:
+                    targets[k].append(p)
+        if not any(found.values()):
+            print(f"[!] no TFTP / PXE configuration discovered under {base}", file=sys.stderr)
+    if not any(targets.values()):
+        if args.root or args.scan:
+            return 0
+        parser.print_help()
+        return 0
+
+    result = audit_targets(targets, ctx)
+    min_sev = args.min_severity or CONFIG.get("min_severity", "info")
+    shown = filter_min(result, min_sev)
+
+    rc = 0
+    if fmt != "txt" or args.output:
+        rc = _emit(EXPORTERS[fmt][0](shown), args.output)
+    else:
+        render_result(shown, verbose=not args.quiet)
+    fail_on = args.fail_on or CONFIG.get("fail_on", "none")
+    if fail_on and fail_on != "none":
+        ws = worst_severity(result)
+        if sev_at_least(ws, fail_on) and ws != "pass":
+            print(f"[FAIL] worst severity '{ws}' ≥ --fail-on '{fail_on}'", file=sys.stderr)
+            return 2
+    return rc

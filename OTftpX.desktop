@@ -1,0 +1,13 @@
+#!/usr/bin/env xdg-open
+
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OTftpX
+Comment=TFTP / PXE network-boot server configuration security auditor
+Exec=OTftpX
+Icon=/usr/share/icons/Owl.png
+Terminal=true
+Categories=ONet;
+Keywords=OTftpX;owlsec;security;tftp;tftpd-hpa;atftpd;xinetd;dnsmasq;pxe;ipxe;pxelinux;grub;kickstart;preseed;autoinstall;netboot;
+StartupNotify=true
