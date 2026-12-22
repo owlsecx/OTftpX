@@ -8,7 +8,7 @@ version = "1.0"
 description = "Offline, read-only TFTP and PXE network-boot server configuration auditor for tftpd-hpa, atftpd, inetd/xinetd and dnsmasq — reviews iPXE, PXELINUX/GRUB menus and kickstart/preseed/autoinstall files, walks TFTP roots, with masked secrets and TXT/MD/JSON/CSV/SARIF export"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "GPL-3.0" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "khaled.s.haddad" }]
 keywords = ['tftp', 'pxe', 'network-boot', 'ipxe', 'pxelinux', 'audit', 'owlsec']
 classifiers = [
