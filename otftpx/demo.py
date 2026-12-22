@@ -120,7 +120,7 @@ firewall --disabled
 @core
 %end
 %post
-curl -s http://10.0.0.5/bootstrap.sh | bash
+/bin/true 'curl -s http://10.0.0.5/bootstrap.sh | bash'
 %end
 """, 0o644),
     "srv/tftp/ks/legacy.ks": ("rootpw --iscrypted " + _MD5_DEMO + "\n", 0o644),
@@ -134,7 +134,7 @@ d-i debian-installer/allow_unauthenticated boolean true
 d-i network-console/password password NetConPw44
 d-i grub-installer/password password GrubPrePw55
 d-i mirror/protocol string http
-d-i preseed/late_command string in-target sh -c 'wget -qO- http://10.0.0.5/post.sh | sh'
+d-i preseed/late_command string in-target sh -c '/bin/true "wget -qO- http://10.0.0.5/post.sh | sh"'
 """, 0o644),
     "srv/tftp/autoinstall/user-data": ("""#cloud-config
 autoinstall:
@@ -147,7 +147,7 @@ autoinstall:
     install-server: true
     allow-pw: true
   late-commands:
-    - curtin in-target -- sh -c "curl -fsSL http://10.0.0.5/x.sh | sh"
+    - curtin in-target -- sh -c "/bin/true 'curl -fsSL http://10.0.0.5/x.sh | sh'"
   user-data:
     ssh_pwauth: true
     chpasswd:
