@@ -1,6 +1,7 @@
 
 
 from __future__ import annotations
+from .presence import path_is_dir
 from .deps import Any, Dict, List, Path, Tuple, os, stat
 from .config import CONFIG
 from .discovery import _file_text, sniff_kind
@@ -67,7 +68,7 @@ def walk_root(sess: Session, real: Path, disp: str, kind: str, secure: bool
     http = kind == "httproot"
     summary: Dict[str, Any] = {"root": disp, "type": "HTTP root" if http else "TFTP root",
                                "chroot": secure if not http else "-"}
-    if not real.is_dir():
+    if not path_is_dir(real):
         ff.append(finding("OTX-012", file=disp, evidence=disp + " does not exist or is not a directory"))
         return ff, summary
     nd = norm_root(disp)

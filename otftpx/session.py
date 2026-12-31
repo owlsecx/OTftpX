@@ -1,6 +1,7 @@
 
 
 from __future__ import annotations
+from .presence import path_is_file
 from .deps import Any, Dict, List, Optional, Path, Set, Tuple, re
 from .finding_model import KIND_ORDER, sev_cap
 from .helpers import host_scope, norm_root, read_text, split_hostport, strip_comment, suggest
@@ -36,7 +37,7 @@ class Session:
             for name in ("/etc/hosts.deny", "/etc/hosts.allow"):
                 p = self.ctx.real(name)
                 try:
-                    lines = read_text(p).splitlines() if p.is_file() else []
+                    lines = read_text(p).splitlines() if path_is_file(p) else []
                 except OSError:
                     lines = []
                 for ln in lines:
@@ -126,7 +127,7 @@ def check_remap(sess: Session, mapfile: str, file: str) -> List[Dict[str, Any]]:
     ff: List[Dict[str, Any]] = []
     p = sess.ctx.real(mapfile)
     try:
-        if not p.is_file():
+        if not path_is_file(p):
             return [finding("OTX-012", file=file, evidence="remap file " + mapfile + " not found",
                             title="Remap file not found")]
         text = read_text(p)

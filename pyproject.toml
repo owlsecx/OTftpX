@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "otftpx"
-version = "1.0"
+version = "2.0.0"
 description = "Offline, read-only TFTP and PXE network-boot server configuration auditor for tftpd-hpa, atftpd, inetd/xinetd and dnsmasq — reviews iPXE, PXELINUX/GRUB menus and kickstart/preseed/autoinstall files, walks TFTP roots, with masked secrets and TXT/MD/JSON/CSV/SARIF export"
 readme = "README.md"
 requires-python = ">=3.8"

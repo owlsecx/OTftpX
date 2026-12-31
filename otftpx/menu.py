@@ -1,6 +1,7 @@
 
 
 from __future__ import annotations
+from .interactive import module_compare
 from .deps import sys, time
 from .constants import __website__
 from .interactive import module_about, module_audit_offline, module_audit_path, module_category_view, module_demo, module_explain, module_hardening_template, module_hash_check, module_rules, module_scan_local, module_settings
@@ -20,6 +21,7 @@ _MENU_ITEMS = [
     ("R",  C.MAGENTA, "Rule Catalogue",       "IDs, severity, CWE, ATT&CK"),
     ("E",  C.MAGENTA, "Explain Rule",         "details & remediation for one rule"),
     ("D",  C.BLUE,    "Self-Test Demo",       "weak vs hardened trees"),
+    ("C",  C.CYAN,    "Compare Reports",      "what is new, what was resolved"),
     ("S",  C.YELLOW,  "Settings",             "thresholds, walk limits, masking ..."),
     ("A",  C.YELLOW,  "About",                "version & scoring model"),
     ("X",  C.RED,     "Exit",                 ""),
@@ -28,7 +30,7 @@ _MENU_ITEMS = [
 _DISPATCH = {
     "1": module_audit_path, "2": module_audit_offline, "3": module_scan_local, "4": module_category_view,
     "5": module_hash_check, "6": module_hardening_template, "R": module_rules, "E": module_explain,
-    "D": module_demo, "S": module_settings, "A": module_about,
+    "D": module_demo, "C": module_compare, "S": module_settings, "A": module_about,
 }
 
 def main_menu() -> None:

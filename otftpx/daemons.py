@@ -1,6 +1,7 @@
 
 
 from __future__ import annotations
+from .presence import path_is_file
 from .deps import Any, Dict, List, Optional, Path, Tuple, re
 from .finding_model import sev_cap
 from .helpers import _WAN_IFACE_RE, host_scope, mask_secret, norm_root, parse_shell_vars, read_text, shell_split, strip_comment
@@ -78,7 +79,7 @@ def audit_xinetd(sess: Session, path: Path, text: str, disp: str) -> Tuple[List[
     ff: List[Dict[str, Any]] = []
     blocks = parse_xinetd(text)
     dpath = sess.ctx.real("/etc/xinetd.conf")
-    if dpath.is_file() and dpath.resolve() != path.resolve():
+    if path_is_file(dpath) and dpath.resolve() != path.resolve():
         blocks = parse_xinetd(read_text(dpath)) + blocks
     defaults_only_from = next((b["attrs"]["only_from"][1] for b in reversed(blocks)
                                if b["name"].startswith("defaults") and "only_from" in b["attrs"]), "")

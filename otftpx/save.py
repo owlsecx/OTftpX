@@ -1,6 +1,7 @@
 
 
 from __future__ import annotations
+from .presence import path_exists, path_is_dir
 from .deps import Any, Dict, Path, datetime, re, subprocess, sys
 from .config import CONFIG, _APP_DIR
 from .export import EXPORTERS
@@ -47,7 +48,7 @@ def offer_save(result: str, default_name: str, ask_first: bool = True) -> None:
         if not custom:
             err("No path entered."); return
         custom_p = Path(custom).expanduser()
-        if custom_p.suffix and not custom_p.is_dir():
+        if custom_p.suffix and not path_is_dir(custom_p):
             _write_file(custom_p, result)
             return
         base_dir = custom_p
@@ -57,7 +58,7 @@ def offer_save(result: str, default_name: str, ask_first: bool = True) -> None:
     fname_r = input(color(f"  [»] Filename [{default_name}]: ", C.CYAN)).strip()
     fname   = fname_r if fname_r else default_name
     target  = base_dir / fname
-    if target.exists():
+    if path_exists(target):
         ow = input(color(f"  [!] File exists: {target}. Overwrite? [y/N]: ", C.ORANGE)).strip().lower()
         if ow != "y":
             info("Save cancelled.")

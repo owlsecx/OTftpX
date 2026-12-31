@@ -1,6 +1,7 @@
 
 
 from __future__ import annotations
+from .presence import path_entries, path_is_dir, path_is_file
 from .deps import Any, Dict, List, Path, Set, Tuple, stat, time
 from .answer_files import answer_credential_count, audit_autoinstall, audit_kickstart, audit_preseed
 from .config import CONFIG
@@ -166,14 +167,14 @@ def audit_root(sess: Session, real: Path, disp: str, kind: str, secure: bool) ->
     return _report(disp, str(real), kind, ff, summary, t0)
 
 def expand_input(p: Path, kind: str) -> List[Path]:
-    if kind == "dnsmasq" and p.is_dir():
-        return sorted(x for x in p.iterdir() if x.is_file() and not x.name.startswith("."))
-    if kind in ("xinetd",) and p.is_dir():
-        return sorted(x for x in p.iterdir() if x.is_file() and "tftp" in (_file_text(x) or ""))
-    if kind in CONTENT_KINDS and p.is_dir():
+    if kind == "dnsmasq" and path_is_dir(p):
+        return sorted(x for x in path_entries(p) if path_is_file(x) and not x.name.startswith("."))
+    if kind in ("xinetd",) and path_is_dir(p):
+        return sorted(x for x in path_entries(p) if path_is_file(x) and "tftp" in (_file_text(x) or ""))
+    if kind in CONTENT_KINDS and path_is_dir(p):
         out = []
         for x in sorted(p.rglob("*")):
-            if x.is_file() and sniff_kind(x, _file_text(x)) == kind:
+            if path_is_file(x) and sniff_kind(x, _file_text(x)) == kind:
                 out.append(x)
         return out
     return [p]

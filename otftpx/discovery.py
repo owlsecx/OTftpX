@@ -1,6 +1,7 @@
 
 
 from __future__ import annotations
+from .presence import path_entries, path_is_dir, path_is_file
 from .deps import Dict, List, Optional, Path, Tuple, re
 from .config import CONFIG
 from .finding_model import KIND_ORDER
@@ -50,7 +51,7 @@ def _file_text(p: Path) -> Optional[str]:
 def _safe_is(p: Path, kind: str) -> bool:
     """Path.is_file()/is_dir() that treat unreadable paths as absent instead of raising."""
     try:
-        return p.is_file() if kind == "f" else p.is_dir()
+        return path_is_file(p) if kind == "f" else path_is_dir(p)
     except OSError:
         return False
 
@@ -69,12 +70,12 @@ def discover(base: Path) -> Dict[str, List[Path]]:
                 add(kind, p)
     xd = base / "etc/xinetd.d"
     if _safe_is(xd, "d"):
-        for p in sorted(xd.iterdir()):
+        for p in sorted(path_entries(xd)):
             if _safe_is(p, "f") and ("tftp" in p.name or "tftpd" in (_file_text(p) or "")):
                 add("xinetd", p)
     dm = base / "etc/dnsmasq.conf"
     dmd = base / "etc/dnsmasq.d"
-    cands = ([dm] if _safe_is(dm, "f") else []) + (sorted(x for x in dmd.iterdir() if _safe_is(x, "f")) if _safe_is(dmd, "d") else [])
+    cands = ([dm] if _safe_is(dm, "f") else []) + (sorted(x for x in path_entries(dmd) if _safe_is(x, "f")) if _safe_is(dmd, "d") else [])
     if any(re.search(r"^\s*(enable-tftp|tftp-root|dhcp-boot|pxe-service)", _file_text(c) or "", re.M) for c in cands):
         for c in cands:
             add("dnsmasq", c)
